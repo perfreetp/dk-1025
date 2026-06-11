@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useDataStore } from '../stores/dataStore';
-import { Warehouse, Truck, Calendar, MapPin, Check, X, Clock } from 'lucide-react';
+import { Warehouse, Truck, Calendar, MapPin, Check, X, Clock, Edit } from 'lucide-react';
 import { formatQuantity, formatDateTime, getStatusText, getStatusColor } from '../utils/format';
 import { SourcesPage } from './SourcesPage';
-import { Source } from '../types';
+import { Source, OutboundReservation, Logistics } from '../types';
 
 const warehouseStats = [
   { label: '总库存量', value: '1,250 吨', color: 'bg-green-100 text-green-600' },
@@ -20,11 +20,11 @@ const mockInventory = [
 ];
 
 export const WarehousePage = () => {
-  const { logistics, orders } = useDataStore();
+  const { logistics, orders, reservations, addReservation, updateOrderStatus, updateLogistics } = useDataStore();
   const [activeTab, setActiveTab] = useState<'inventory' | 'outbound' | 'logistics'>('inventory');
   const [showOutboundModal, setShowOutboundModal] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
-  const [selectedLogistics, setSelectedLogistics] = useState(logistics[0] || null);
+  const [showLogisticsEditModal, setShowLogisticsEditModal] = useState(false);
+  const [selectedLogistics, setSelectedLogistics] = useState<Logistics | null>(logistics[0] || null);
   const [outboundForm, setOutboundForm] = useState({
     orderId: '',
     date: '',
@@ -33,10 +33,33 @@ export const WarehousePage = () => {
     driver: '',
     phone: '',
   });
+  const [logisticsEditForm, setLogisticsEditForm] = useState({
+    vehicle: '',
+    driver_name: '',
+    driver_phone: '',
+    location: '',
+  });
 
   const pendingOrders = orders.filter((o) => ['balance_paid', 'outbound'].includes(o.status));
 
   const handleSubmitOutbound = () => {
+    if (!outboundForm.orderId || !outboundForm.date || !outboundForm.time) return;
+
+    const reservation: OutboundReservation = {
+      id: `reservation-${Date.now()}`,
+      order_id: outboundForm.orderId,
+      date: outboundForm.date,
+      time: outboundForm.time,
+      vehicle: outboundForm.vehicle || undefined,
+      driver_name: outboundForm.driver || undefined,
+      driver_phone: outboundForm.phone || undefined,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    };
+
+    addReservation(reservation);
+    updateOrderStatus(outboundForm.orderId, 'outbound');
+
     setShowOutboundModal(false);
     setOutboundForm({
       orderId: '',
@@ -46,6 +69,33 @@ export const WarehousePage = () => {
       driver: '',
       phone: '',
     });
+  };
+
+  const handleOpenLogisticsEdit = (log: Logistics) => {
+    setSelectedLogistics(log);
+    setLogisticsEditForm({
+      vehicle: log.vehicle || '',
+      driver_name: log.driver_name || '',
+      driver_phone: log.driver_phone || '',
+      location: log.location.address,
+    });
+    setShowLogisticsEditModal(true);
+  };
+
+  const handleSubmitLogisticsEdit = () => {
+    if (!selectedLogistics) return;
+
+    updateLogistics(selectedLogistics.id, {
+      vehicle: logisticsEditForm.vehicle || undefined,
+      driver_name: logisticsEditForm.driver_name || undefined,
+      driver_phone: logisticsEditForm.driver_phone || undefined,
+      location: {
+        ...selectedLogistics.location,
+        address: logisticsEditForm.location,
+      },
+    });
+
+    setShowLogisticsEditModal(false);
   };
 
   return (
@@ -140,6 +190,60 @@ export const WarehousePage = () => {
               </button>
 
               <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-gray-700">预约记录</h4>
+                {reservations.length > 0 ? (
+                  <div className="space-y-3">
+                    {reservations.map((reservation) => {
+                      const order = orders.find((o) => o.id === reservation.order_id);
+                      return (
+                        <div key={reservation.id} className="p-4 bg-gray-50 rounded-lg">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="font-medium">预约单 {reservation.id.split('-')[1].toUpperCase()}</span>
+                            <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                              reservation.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                              reservation.status === 'confirmed' ? 'bg-green-100 text-green-700' :
+                              'bg-gray-100 text-gray-700'
+                            }`}>
+                              {reservation.status === 'pending' ? '待确认' :
+                               reservation.status === 'confirmed' ? '已确认' : '已完成'}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                              <span className="text-gray-500">订单:</span>
+                              <span className="ml-1">{order?.id.split('-')[1].toUpperCase()}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">规格:</span>
+                              <span className="ml-1">{order?.source?.spec}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">日期:</span>
+                              <span className="ml-1">{reservation.date} {reservation.time}</span>
+                            </div>
+                            {reservation.vehicle && (
+                              <div>
+                                <span className="text-gray-500">车辆:</span>
+                                <span className="ml-1">{reservation.vehicle}</span>
+                              </div>
+                            )}
+                            {reservation.driver_name && (
+                              <div>
+                                <span className="text-gray-500">司机:</span>
+                                <span className="ml-1">{reservation.driver_name}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-gray-500 text-center py-4">暂无预约记录</p>
+                )}
+              </div>
+
+              <div className="space-y-3">
                 <h4 className="text-sm font-semibold text-gray-700">待出库订单</h4>
                 {pendingOrders.map((order) => (
                   <div key={order.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
@@ -161,29 +265,42 @@ export const WarehousePage = () => {
               {logistics.map((log) => (
                 <div
                   key={log.id}
-                  onClick={() => setSelectedLogistics(log)}
-                  className={`bg-gray-50 rounded-lg p-4 cursor-pointer hover:bg-gray-100 transition-colors ${
+                  className={`bg-gray-50 rounded-lg p-4 ${
                     selectedLogistics?.id === log.id ? 'ring-2 ring-primary-500' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between mb-3">
                     <span className="font-medium">运单号: {log.tracking_number}</span>
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(log.status)}`}>
-                      {getStatusText(log.status)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(log.status)}`}>
+                        {getStatusText(log.status)}
+                      </span>
+                      <button
+                        onClick={() => handleOpenLogisticsEdit(log)}
+                        className="p-1 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded"
+                      >
+                        <Edit size={14} />
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-2">
                       <Truck size={14} className="text-gray-400" />
                       <span>{log.carrier} - {log.vehicle}</span>
                     </div>
+                    {log.driver_name && (
+                      <div className="flex items-center gap-2">
+                        <Clock size={14} className="text-gray-400" />
+                        <span>司机: {log.driver_name} {log.driver_phone}</span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-2">
                       <MapPin size={14} className="text-gray-400" />
                       <span>{log.location.address}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Clock size={14} className="text-gray-400" />
-                      <span>{formatDateTime(log.updated_at)}</span>
+                      <span>更新时间: {formatDateTime(log.updated_at)}</span>
                     </div>
                   </div>
                 </div>
@@ -273,6 +390,66 @@ export const WarehousePage = () => {
                 <button onClick={handleSubmitOutbound} className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2">
                   <Check size={16} />
                   提交预约
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showLogisticsEditModal && selectedLogistics && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setShowLogisticsEditModal(false)}>
+          <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold text-gray-800">更新物流轨迹</h3>
+              <button onClick={() => setShowLogisticsEditModal(false)}><X size={20} className="text-gray-500" /></button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">车辆信息</label>
+                <input
+                  type="text"
+                  value={logisticsEditForm.vehicle}
+                  onChange={(e) => setLogisticsEditForm({ ...logisticsEditForm, vehicle: e.target.value })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  placeholder="车牌号"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">司机姓名</label>
+                <input
+                  type="text"
+                  value={logisticsEditForm.driver_name}
+                  onChange={(e) => setLogisticsEditForm({ ...logisticsEditForm, driver_name: e.target.value })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  placeholder="司机姓名"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">司机电话</label>
+                <input
+                  type="tel"
+                  value={logisticsEditForm.driver_phone}
+                  onChange={(e) => setLogisticsEditForm({ ...logisticsEditForm, driver_phone: e.target.value })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  placeholder="司机电话"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">当前位置</label>
+                <input
+                  type="text"
+                  value={logisticsEditForm.location}
+                  onChange={(e) => setLogisticsEditForm({ ...logisticsEditForm, location: e.target.value })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  placeholder="当前位置地址"
+                />
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button onClick={() => setShowLogisticsEditModal(false)} className="flex-1 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">取消</button>
+                <button onClick={handleSubmitLogisticsEdit} className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2">
+                  <Check size={16} />
+                  更新轨迹
                 </button>
               </div>
             </div>

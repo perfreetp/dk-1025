@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useDataStore } from '../stores/dataStore';
 import { OrderCard } from '../components/Cards/OrderCard';
-import { Order } from '../types';
-import { FileText, Upload, Star, Check, X } from 'lucide-react';
+import { Order, Inspection, Inquiry, Quote } from '../types';
+import { FileText, Upload, Star, Check, X, Image, Trash2, MessageCircle, FileDown } from 'lucide-react';
 import { formatPrice, formatQuantity, formatDateTime, getStatusText, getStatusColor } from '../utils/format';
 
 const statusTabs = [
-  { key: 'all', label: '全部' },
+  { key: 'all', label: '全部订单' },
   { key: 'pending', label: '待处理' },
   { key: 'deposit_paid', label: '定金已付' },
   { key: 'inspected', label: '已验货' },
@@ -15,23 +15,74 @@ const statusTabs = [
 ];
 
 export const WorkbenchPage = () => {
-  const { orders, updateOrderStatus, addReview } = useDataStore();
+  const { orders, updateOrderStatus, addReview, addInspection, inspections, inquiries, quotes } = useDataStore();
   const [activeTab, setActiveTab] = useState('all');
+  const [activeClueTab, setActiveClueTab] = useState<'inquiries' | 'quotes'>('inquiries');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const [showInspectionModal, setShowInspectionModal] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
+  const [inspectionPhotos, setInspectionPhotos] = useState<string[]>([]);
+  const [inspectionNotes, setInspectionNotes] = useState('');
+  const [inspectionQuality, setInspectionQuality] = useState<'excellent' | 'good' | 'average' | 'poor'>('good');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredOrders = activeTab === 'all' ? orders : orders.filter((order) => order.status === activeTab);
+  const pendingInquiries = inquiries.filter(i => i.status === 'pending' || i.status === 'negotiating');
+  const pendingQuotes = quotes.filter(q => q.status === 'pending' || q.status === 'negotiating');
+
+  const orderInspection = selectedOrder ? inspections.find((i) => i.order_id === selectedOrder.id) : null;
 
   const handlePayDeposit = (order: Order) => {
     updateOrderStatus(order.id, 'deposit_paid');
     setSelectedOrder(null);
   };
 
-  const handleUploadInspection = (order: Order) => {
-    updateOrderStatus(order.id, 'inspected');
-    setSelectedOrder(null);
+  const handleOpenInspectionModal = (order: Order) => {
+    setSelectedOrder(order);
+    setShowInspectionModal(true);
+    setInspectionPhotos([]);
+    setInspectionNotes('');
+    setInspectionQuality('good');
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files) {
+      Array.from(files).forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const result = event.target?.result as string;
+          setInspectionPhotos((prev) => [...prev, result]);
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+  };
+
+  const removePhoto = (index: number) => {
+    setInspectionPhotos((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSubmitInspection = () => {
+    if (!selectedOrder || inspectionPhotos.length === 0) return;
+    
+    const inspection: Inspection = {
+      id: `inspection-${Date.now()}`,
+      order_id: selectedOrder.id,
+      photos: inspectionPhotos,
+      quality: inspectionQuality,
+      notes: inspectionNotes || undefined,
+      created_at: new Date().toISOString(),
+    };
+    
+    addInspection(inspection);
+    updateOrderStatus(selectedOrder.id, 'inspected');
+    setShowInspectionModal(false);
+    setInspectionPhotos([]);
+    setInspectionNotes('');
+    setInspectionQuality('good');
   };
 
   const handlePayBalance = (order: Order) => {
@@ -88,6 +139,126 @@ export const WorkbenchPage = () => {
               )}
             </button>
           ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+        <div className="p-4 border-b border-gray-100">
+          <h3 className="font-semibold text-gray-800">待确认议价/订单线索</h3>
+        </div>
+        <div className="border-b border-gray-100">
+          <div className="flex">
+            <button
+              onClick={() => setActiveClueTab('inquiries')}
+              className={`flex-1 px-6 py-3 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+                activeClueTab === 'inquiries'
+                  ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50'
+                  : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              <MessageCircle size={16} />
+              询价 ({pendingInquiries.length})
+            </button>
+            <button
+              onClick={() => setActiveClueTab('quotes')}
+              className={`flex-1 px-6 py-3 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+                activeClueTab === 'quotes'
+                  ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50'
+                  : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              <FileDown size={16} />
+              报价 ({pendingQuotes.length})
+            </button>
+          </div>
+        </div>
+        <div className="p-4">
+          {activeClueTab === 'inquiries' && (
+            <div className="space-y-3">
+              {pendingInquiries.length > 0 ? (
+                pendingInquiries.map((inquiry) => (
+                  <div key={inquiry.id} className="p-4 bg-gray-50 rounded-lg">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-medium">询价单 {inquiry.id.split('-')[1].toUpperCase()}</span>
+                      <span className={`text-xs px-2 py-1 rounded-full ${
+                        inquiry.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 'bg-blue-100 text-blue-700'
+                      }`}>
+                        {inquiry.status === 'pending' ? '待回复' : '议价中'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <span className="text-gray-500">规格:</span>
+                        <span className="ml-1">{inquiry.source?.spec}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">数量:</span>
+                        <span className="ml-1">{formatQuantity(inquiry.quantity)}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">单价:</span>
+                        <span className="ml-1">{inquiry.price ? `${formatPrice(inquiry.price)} 元/吨` : '待商议'}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">时间:</span>
+                        <span className="ml-1">{formatDateTime(inquiry.created_at)}</span>
+                      </div>
+                    </div>
+                    {inquiry.remark && (
+                      <div className="mt-2 text-sm text-gray-600">
+                        备注: {inquiry.remark}
+                      </div>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <p className="text-center text-gray-500 py-4">暂无待处理的询价</p>
+              )}
+            </div>
+          )}
+          {activeClueTab === 'quotes' && (
+            <div className="space-y-3">
+              {pendingQuotes.length > 0 ? (
+                pendingQuotes.map((quote) => (
+                  <div key={quote.id} className="p-4 bg-gray-50 rounded-lg">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-medium">报价单 {quote.id.split('-')[1].toUpperCase()}</span>
+                      <span className={`text-xs px-2 py-1 rounded-full ${
+                        quote.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 'bg-blue-100 text-blue-700'
+                      }`}>
+                        {quote.status === 'pending' ? '待确认' : '议价中'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <span className="text-gray-500">规格:</span>
+                        <span className="ml-1">{quote.demand?.spec}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">可供数量:</span>
+                        <span className="ml-1">{formatQuantity(quote.quantity)}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">报价:</span>
+                        <span className="ml-1 text-primary-600">{formatPrice(quote.price)} 元/吨</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">时间:</span>
+                        <span className="ml-1">{formatDateTime(quote.created_at)}</span>
+                      </div>
+                    </div>
+                    {quote.remark && (
+                      <div className="mt-2 text-sm text-gray-600">
+                        备注: {quote.remark}
+                      </div>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <p className="text-center text-gray-500 py-4">暂无待处理的报价</p>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -204,6 +375,52 @@ export const WorkbenchPage = () => {
               </div>
             </div>
 
+            {orderInspection && (
+              <div className="mt-6 p-4 bg-green-50 rounded-lg">
+                <h4 className="text-sm font-semibold text-gray-700 mb-3">验货记录</h4>
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-500">品质评级:</span>
+                    <span className={`px-2 py-0.5 text-xs rounded-full ${
+                      orderInspection.quality === 'excellent' ? 'bg-green-100 text-green-700' :
+                      orderInspection.quality === 'good' ? 'bg-blue-100 text-blue-700' :
+                      orderInspection.quality === 'average' ? 'bg-yellow-100 text-yellow-700' :
+                      'bg-red-100 text-red-700'
+                    }`}>
+                      {orderInspection.quality === 'excellent' ? '优质' :
+                       orderInspection.quality === 'good' ? '良好' :
+                       orderInspection.quality === 'average' ? '一般' : '较差'}
+                    </span>
+                  </div>
+                  {orderInspection.notes && (
+                    <div>
+                      <span className="text-gray-500">备注:</span>
+                      <p className="text-gray-700 mt-1">{orderInspection.notes}</p>
+                    </div>
+                  )}
+                  {orderInspection.photos.length > 0 && (
+                    <div>
+                      <span className="text-gray-500">验货照片:</span>
+                      <div className="grid grid-cols-3 gap-2 mt-2">
+                        {orderInspection.photos.map((photo, index) => (
+                          <img
+                            key={index}
+                            src={photo}
+                            alt={`验货照片 ${index + 1}`}
+                            className="w-full aspect-square object-cover rounded-lg cursor-pointer hover:opacity-80"
+                            onClick={() => window.open(photo, '_blank')}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="text-xs text-gray-400">
+                    验货时间: {formatDateTime(orderInspection.created_at)}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="mt-6 flex gap-3">
               {selectedOrder.status === 'pending' && (
                 <button
@@ -215,7 +432,7 @@ export const WorkbenchPage = () => {
               )}
               {selectedOrder.status === 'deposit_paid' && (
                 <button
-                  onClick={() => handleUploadInspection(selectedOrder)}
+                  onClick={() => handleOpenInspectionModal(selectedOrder)}
                   className="flex-1 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center justify-center gap-2"
                 >
                   <Upload size={16} />
@@ -298,6 +515,107 @@ export const WorkbenchPage = () => {
                 <button onClick={handleSubmitReview} className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2">
                   <Check size={16} />
                   提交评价
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showInspectionModal && selectedOrder && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setShowInspectionModal(false)}>
+          <div className="bg-white rounded-xl p-6 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold text-gray-800">上传验货照片</h3>
+              <button onClick={() => setShowInspectionModal(false)}><X size={20} className="text-gray-500" /></button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">选择照片</label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full py-8 border-2 border-dashed border-gray-300 rounded-lg hover:border-primary-500 hover:bg-primary-50 transition-colors flex flex-col items-center gap-2 text-gray-500 hover:text-primary-600"
+                >
+                  <Image size={32} />
+                  <span>点击上传验货照片（可多选）</span>
+                </button>
+              </div>
+
+              {inspectionPhotos.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">已选照片</label>
+                  <div className="grid grid-cols-3 gap-3">
+                    {inspectionPhotos.map((photo, index) => (
+                      <div key={index} className="relative aspect-square rounded-lg overflow-hidden">
+                        <img src={photo} alt={`验货照片 ${index + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          onClick={() => removePhoto(index)}
+                          className="absolute top-2 right-2 w-6 h-6 bg-black/50 rounded-full flex items-center justify-center text-white hover:bg-black/70"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">品质评级</label>
+                <div className="flex gap-2">
+                  {[
+                    { value: 'excellent', label: '优质', color: 'bg-green-100 text-green-700' },
+                    { value: 'good', label: '良好', color: 'bg-blue-100 text-blue-700' },
+                    { value: 'average', label: '一般', color: 'bg-yellow-100 text-yellow-700' },
+                    { value: 'poor', label: '较差', color: 'bg-red-100 text-red-700' },
+                  ].map((option) => (
+                    <button
+                      key={option.value}
+                      onClick={() => setInspectionQuality(option.value as Inspection['quality'])}
+                      className={`px-3 py-1 text-sm rounded-full transition-colors ${
+                        inspectionQuality === option.value
+                          ? `${option.color} ring-2 ring-offset-2 ring-current`
+                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">备注</label>
+                <textarea
+                  value={inspectionNotes}
+                  onChange={(e) => setInspectionNotes(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  rows={3}
+                  placeholder="请输入验货备注..."
+                />
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <button onClick={() => setShowInspectionModal(false)} className="flex-1 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">取消</button>
+                <button
+                  onClick={handleSubmitInspection}
+                  disabled={inspectionPhotos.length === 0}
+                  className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-2 ${
+                    inspectionPhotos.length > 0
+                      ? 'bg-purple-600 text-white hover:bg-purple-700'
+                      : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                  }`}
+                >
+                  <Check size={16} />
+                  提交验货
                 </button>
               </div>
             </div>

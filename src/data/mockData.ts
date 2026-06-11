@@ -1,4 +1,4 @@
-import { User, Source, Demand, Order, Logistics, Settlement, Review, PriceAlert, PriceTrend, MarketStats } from '../types';
+import { User, Source, Demand, Order, Logistics, Settlement, Review, PriceAlert, PriceTrend, MarketStats, Inquiry, Quote, OutboundReservation, Favorite } from '../types';
 
 export const mockUser: User = {
   id: 'user-1',
@@ -291,3 +291,98 @@ export const mockMarketStats: MarketStats = {
   active_demands: 89,
   pending_orders: 45,
 };
+
+export const mockInquiries: Inquiry[] = [
+  {
+    id: 'inquiry-1',
+    source_id: 'source-1',
+    buyer_id: 'user-2',
+    quantity: 5,
+    remark: '希望能优惠一些，长期合作',
+    status: 'pending',
+    created_at: '2024-06-10T14:00:00Z',
+    source: mockSources[0],
+    buyer: mockUsers[1],
+  },
+  {
+    id: 'inquiry-2',
+    source_id: 'source-3',
+    buyer_id: 'user-3',
+    quantity: 10,
+    price: 8500,
+    remark: '现货优先',
+    status: 'negotiating',
+    created_at: '2024-06-10T11:00:00Z',
+    source: mockSources[2],
+    buyer: mockUsers[2],
+  },
+];
+
+export const mockQuotes: Quote[] = [
+  {
+    id: 'quote-1',
+    demand_id: 'demand-1',
+    seller_id: 'user-1',
+    price: 8300,
+    quantity: 20,
+    remark: '可以提供现货，质量保证',
+    status: 'pending',
+    created_at: '2024-06-10T13:00:00Z',
+    demand: mockDemands[0],
+    seller: mockUsers[0],
+  },
+  {
+    id: 'quote-2',
+    demand_id: 'demand-2',
+    seller_id: 'user-3',
+    price: 7000,
+    quantity: 30,
+    remark: '冷库现货，价格可谈',
+    status: 'negotiating',
+    created_at: '2024-06-10T10:00:00Z',
+    demand: mockDemands[1],
+    seller: mockUsers[2],
+  },
+];
+
+export const mockOutboundReservations: OutboundReservation[] = [
+  {
+    id: 'reservation-1',
+    order_id: 'order-3',
+    date: '2024-06-11',
+    time: '09:00',
+    vehicle: '鲁B54321',
+    driver_name: '钱七',
+    driver_phone: '13500135000',
+    status: 'confirmed',
+    created_at: '2024-06-10T15:00:00Z',
+    order: mockOrders[2],
+  },
+];
+
+export const mockFavorites: Favorite[] = [
+  {
+    id: 'favorite-1',
+    user_id: 'user-1',
+    target_id: 'user-2',
+    target_type: 'user',
+    created_at: '2024-06-08T10:00:00Z',
+    target_user: mockUsers[1],
+  },
+  {
+    id: 'favorite-2',
+    user_id: 'user-1',
+    target_id: 'user-3',
+    target_type: 'user',
+    created_at: '2024-06-05T14:00:00Z',
+    target_user: mockUsers[2],
+  },
+  {
+    id: 'favorite-3',
+    user_id: 'user-1',
+    target_id: 'source-1',
+    target_type: 'source',
+    created_at: '2024-06-09T09:00:00Z',
+    target_source: mockSources[0],
+  },
+];

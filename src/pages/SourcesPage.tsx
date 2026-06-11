@@ -1,12 +1,12 @@
 import { useState, useMemo } from 'react';
 import { useDataStore } from '../stores/dataStore';
 import { SourceCard } from '../components/Cards/SourceCard';
-import { Source, ORIGINS, SPECS, MOISTURE_OPTIONS } from '../types';
-import { Search, Filter, Plus, X } from 'lucide-react';
+import { Source, ORIGINS, SPECS, MOISTURE_OPTIONS, Inquiry } from '../types';
+import { Search, Filter, Plus, X, Send } from 'lucide-react';
 import { formatPrice } from '../utils/format';
 
 export const SourcesPage = () => {
-  const { sources, addSource } = useDataStore();
+  const { sources, addSource, addInquiry } = useDataStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrigin, setSelectedOrigin] = useState<string>('');
   const [selectedSpec, setSelectedSpec] = useState<string>('');
@@ -14,6 +14,8 @@ export const SourcesPage = () => {
   const [showFilter, setShowFilter] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedSource, setSelectedSource] = useState<Source | null>(null);
+  const [inquiryQuantity, setInquiryQuantity] = useState(1);
+  const [inquiryRemark, setInquiryRemark] = useState('');
 
   const [newSource, setNewSource] = useState({
     origin: '',
@@ -189,7 +191,11 @@ export const SourcesPage = () => {
           <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-xl font-bold text-gray-800">询价 - {selectedSource.spec}</h3>
-              <button onClick={() => setSelectedSource(null)}><X size={20} className="text-gray-500" /></button>
+              <button onClick={() => {
+                setSelectedSource(null);
+                setInquiryQuantity(1);
+                setInquiryRemark('');
+              }}><X size={20} className="text-gray-500" /></button>
             </div>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -202,7 +208,7 @@ export const SourcesPage = () => {
                   <p className="font-medium">{selectedSource.moisture}%</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">数量</p>
+                  <p className="text-sm text-gray-500">可售数量</p>
                   <p className="font-medium">{selectedSource.quantity} {selectedSource.unit}</p>
                 </div>
                 <div>
@@ -212,15 +218,53 @@ export const SourcesPage = () => {
               </div>
               <div>
                 <label className="block text-sm text-gray-500 mb-1">询价数量 (吨)</label>
-                <input type="number" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" defaultValue="1" />
+                <input
+                  type="number"
+                  value={inquiryQuantity}
+                  onChange={(e) => setInquiryQuantity(Math.min(Number(e.target.value) || 1, selectedSource.quantity))}
+                  min="1"
+                  max={selectedSource.quantity}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
               </div>
               <div>
                 <label className="block text-sm text-gray-500 mb-1">备注</label>
-                <textarea className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" rows={3} placeholder="请输入您的询价需求..." />
+                <textarea
+                  value={inquiryRemark}
+                  onChange={(e) => setInquiryRemark(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  rows={3}
+                  placeholder="请输入您的询价需求..."
+                />
               </div>
               <div className="flex gap-3">
-                <button onClick={() => setSelectedSource(null)} className="flex-1 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">取消</button>
-                <button className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">发送询价</button>
+                <button onClick={() => {
+                  setSelectedSource(null);
+                  setInquiryQuantity(1);
+                  setInquiryRemark('');
+                }} className="flex-1 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">取消</button>
+                <button
+                  onClick={() => {
+                    const inquiry: Inquiry = {
+                      id: `inquiry-${Date.now()}`,
+                      source_id: selectedSource.id,
+                      buyer_id: 'user-1',
+                      quantity: inquiryQuantity,
+                      remark: inquiryRemark || undefined,
+                      status: 'pending',
+                      created_at: new Date().toISOString(),
+                      source: selectedSource,
+                    };
+                    addInquiry(inquiry);
+                    setSelectedSource(null);
+                    setInquiryQuantity(1);
+                    setInquiryRemark('');
+                  }}
+                  className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2"
+                >
+                  <Send size={16} />
+                  发送询价
+                </button>
               </div>
             </div>
           </div>

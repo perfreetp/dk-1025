@@ -1,14 +1,9 @@
 import { useState } from 'react';
 import { useDataStore } from '../stores/dataStore';
-import { User, Star, Bell, Heart, Settings, Edit, Check, X, AlertCircle } from 'lucide-react';
+import { User, Star, Bell, Heart, Settings, Edit, Check, X, AlertCircle, Trash2 } from 'lucide-react';
 import { getRoleText, formatDate } from '../utils/format';
 import { mockUsers } from '../data/mockData';
-import { PriceAlert } from '../types';
-
-const favoriteStats = [
-  { label: '收藏商家', value: 5 },
-  { label: '收藏货源', value: 12 },
-];
+import { PriceAlert, Favorite, User as UserType } from '../types';
 
 const mockViolations = [
   { id: 'vio-1', type: '逾期付款', description: '订单 ORDER-001 逾期3天付款', date: '2024-06-01', status: 'resolved' },
@@ -16,7 +11,7 @@ const mockViolations = [
 ];
 
 export const ProfilePage = () => {
-  const { reviews, priceAlerts, addPriceAlert, togglePriceAlert } = useDataStore();
+  const { reviews, priceAlerts, addPriceAlert, togglePriceAlert, favorites, addFavorite, removeFavorite } = useDataStore();
   const [activeTab, setActiveTab] = useState<'profile' | 'favorites' | 'alerts' | 'reviews' | 'violations'>('profile');
   const [showEditModal, setShowEditModal] = useState(false);
   const [showAlertModal, setShowAlertModal] = useState(false);
@@ -26,9 +21,20 @@ export const ProfilePage = () => {
     condition: 'below' as 'above' | 'below',
   });
 
-  const currentUser = mockUsers[0];
+  const [userInfo, setUserInfo] = useState({
+    name: mockUsers[0].name,
+    company: mockUsers[0].company,
+    phone: mockUsers[0].phone,
+    email: mockUsers[0].email || '',
+  });
+
+  const favoriteStats = [
+    { label: '收藏商家', value: favorites.filter(f => f.target_type === 'user').length },
+    { label: '收藏货源', value: favorites.filter(f => f.target_type === 'source').length },
+  ];
 
   const handleAddAlert = () => {
+    if (!newAlert.spec || !newAlert.targetPrice) return;
     const alert: PriceAlert = {
       id: `alert-${Date.now()}`,
       user_id: 'user-1',
@@ -41,6 +47,31 @@ export const ProfilePage = () => {
     addPriceAlert(alert);
     setShowAlertModal(false);
     setNewAlert({ spec: '', targetPrice: 0, condition: 'below' });
+  };
+
+  const handleSaveProfile = () => {
+    setShowEditModal(false);
+  };
+
+  const handleToggleFavorite = (user: UserType) => {
+    const existingFavorite = favorites.find(f => f.target_id === user.id && f.target_type === 'user');
+    if (existingFavorite) {
+      removeFavorite(existingFavorite.id);
+    } else {
+      const favorite: Favorite = {
+        id: `favorite-${Date.now()}`,
+        user_id: 'user-1',
+        target_id: user.id,
+        target_type: 'user',
+        created_at: new Date().toISOString(),
+        target_user: user,
+      };
+      addFavorite(favorite);
+    }
+  };
+
+  const isFavorited = (userId: string) => {
+    return favorites.some(f => f.target_id === userId && f.target_type === 'user');
   };
 
   return (
@@ -58,11 +89,11 @@ export const ProfilePage = () => {
                 <User size={32} />
               </div>
               <div>
-                <h2 className="text-xl font-bold">{currentUser.name}</h2>
-                <p className="text-primary-100">{getRoleText(currentUser.role)}</p>
+                <h2 className="text-xl font-bold">{userInfo.name}</h2>
+                <p className="text-primary-100">{getRoleText(mockUsers[0].role)}</p>
               </div>
             </div>
-            <p className="text-sm text-primary-100 mb-4">{currentUser.company}</p>
+            <p className="text-sm text-primary-100 mb-4">{userInfo.company}</p>
             <button
               onClick={() => setShowEditModal(true)}
               className="flex items-center gap-2 px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition-colors"
@@ -112,29 +143,29 @@ export const ProfilePage = () => {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm text-gray-500 mb-1">企业名称</label>
-                    <p className="font-medium">{currentUser.company}</p>
+                    <p className="font-medium">{userInfo.company}</p>
                   </div>
                   <div>
                     <label className="block text-sm text-gray-500 mb-1">联系人</label>
-                    <p className="font-medium">{currentUser.name}</p>
+                    <p className="font-medium">{userInfo.name}</p>
                   </div>
                   <div>
                     <label className="block text-sm text-gray-500 mb-1">联系电话</label>
-                    <p className="font-medium">{currentUser.phone}</p>
+                    <p className="font-medium">{userInfo.phone}</p>
                   </div>
                   <div>
                     <label className="block text-sm text-gray-500 mb-1">电子邮箱</label>
-                    <p className="font-medium">{currentUser.email}</p>
+                    <p className="font-medium">{userInfo.email}</p>
                   </div>
                   <div>
                     <label className="block text-sm text-gray-500 mb-1">角色类型</label>
                     <span className="inline-block px-2 py-1 bg-primary-100 text-primary-700 text-sm rounded-full">
-                      {getRoleText(currentUser.role)}
+                      {getRoleText(mockUsers[0].role)}
                     </span>
                   </div>
                   <div>
                     <label className="block text-sm text-gray-500 mb-1">注册时间</label>
-                    <p className="font-medium">{formatDate(currentUser.created_at)}</p>
+                    <p className="font-medium">{formatDate(mockUsers[0].created_at)}</p>
                   </div>
                 </div>
                 <div className="pt-4 border-t border-gray-100">
@@ -166,6 +197,40 @@ export const ProfilePage = () => {
                   <h3 className="font-semibold text-gray-800">收藏商家</h3>
                 </div>
                 <div className="divide-y divide-gray-50">
+                  {favorites.filter(f => f.target_type === 'user').length > 0 ? (
+                    favorites.filter(f => f.target_type === 'user').map((favorite) => (
+                      <div key={favorite.id} className="flex items-center justify-between p-4 hover:bg-gray-50">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
+                            {favorite.target_user?.name.charAt(0) || '?'}
+                          </div>
+                          <div>
+                            <p className="font-medium">{favorite.target_user?.company}</p>
+                            <p className="text-sm text-gray-500">{getRoleText(favorite.target_user?.role || 'cooperative')}</p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleToggleFavorite(favorite.target_user!)}
+                          className="text-red-500 hover:text-red-600"
+                        >
+                          <Heart size={18} fill="currentColor" />
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-8 text-center text-gray-500">
+                      暂无收藏商家，可在货源列表或求购大厅中收藏商家
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+                <div className="p-4 border-b border-gray-100">
+                  <h3 className="font-semibold text-gray-800">所有商家</h3>
+                  <p className="text-sm text-gray-500">点击心形图标收藏商家</p>
+                </div>
+                <div className="divide-y divide-gray-50">
                   {mockUsers.slice(1).map((user) => (
                     <div key={user.id} className="flex items-center justify-between p-4 hover:bg-gray-50">
                       <div className="flex items-center gap-3">
@@ -177,8 +242,11 @@ export const ProfilePage = () => {
                           <p className="text-sm text-gray-500">{getRoleText(user.role)}</p>
                         </div>
                       </div>
-                      <button className="text-red-500 hover:text-red-600">
-                        <Heart size={18} fill="currentColor" />
+                      <button
+                        onClick={() => handleToggleFavorite(user)}
+                        className={`transition-colors ${isFavorited(user.id) ? 'text-red-500' : 'text-gray-400 hover:text-red-500'}`}
+                      >
+                        <Heart size={18} fill={isFavorited(user.id) ? 'currentColor' : 'none'} />
                       </button>
                     </div>
                   ))}
@@ -304,7 +372,8 @@ export const ProfilePage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">企业名称</label>
                 <input
                   type="text"
-                  defaultValue={currentUser.company}
+                  value={userInfo.company}
+                  onChange={(e) => setUserInfo({ ...userInfo, company: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -312,7 +381,8 @@ export const ProfilePage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">联系人</label>
                 <input
                   type="text"
-                  defaultValue={currentUser.name}
+                  value={userInfo.name}
+                  onChange={(e) => setUserInfo({ ...userInfo, name: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -320,7 +390,8 @@ export const ProfilePage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">联系电话</label>
                 <input
                   type="tel"
-                  defaultValue={currentUser.phone}
+                  value={userInfo.phone}
+                  onChange={(e) => setUserInfo({ ...userInfo, phone: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -328,13 +399,14 @@ export const ProfilePage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">电子邮箱</label>
                 <input
                   type="email"
-                  defaultValue={currentUser.email}
+                  value={userInfo.email}
+                  onChange={(e) => setUserInfo({ ...userInfo, email: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
               <div className="flex gap-3 pt-4">
                 <button onClick={() => setShowEditModal(false)} className="flex-1 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">取消</button>
-                <button className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2">
+                <button onClick={handleSaveProfile} className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2">
                   <Check size={16} />
                   保存修改
                 </button>

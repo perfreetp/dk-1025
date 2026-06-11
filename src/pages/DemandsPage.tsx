@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useDataStore } from '../stores/dataStore';
-import { Demand, ORIGINS, SPECS } from '../types';
-import { Search, Filter, Plus, X, MapPin, Droplets, Package, Calendar, MessageCircle } from 'lucide-react';
+import { Demand, ORIGINS, SPECS, Quote } from '../types';
+import { Search, Filter, Plus, X, MapPin, Droplets, Package, Calendar, MessageCircle, Send } from 'lucide-react';
 import { formatPrice, formatQuantity, formatDate, getRoleText } from '../utils/format';
 
 interface DemandCardProps {
@@ -81,13 +81,16 @@ const DemandCard = ({ demand, onQuote }: DemandCardProps) => {
 };
 
 export const DemandsPage = () => {
-  const { demands, addDemand } = useDataStore();
+  const { demands, addDemand, addQuote } = useDataStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrigin, setSelectedOrigin] = useState<string>('');
   const [selectedSpec, setSelectedSpec] = useState<string>('');
   const [showFilter, setShowFilter] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedDemand, setSelectedDemand] = useState<Demand | null>(null);
+  const [quotePrice, setQuotePrice] = useState(0);
+  const [quoteQuantity, setQuoteQuantity] = useState(0);
+  const [quoteRemark, setQuoteRemark] = useState('');
 
   const [newDemand, setNewDemand] = useState({
     origin: '',
@@ -244,7 +247,12 @@ export const DemandsPage = () => {
           <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-xl font-bold text-gray-800">报价 - {selectedDemand.spec}</h3>
-              <button onClick={() => setSelectedDemand(null)}><X size={20} className="text-gray-500" /></button>
+              <button onClick={() => {
+                setSelectedDemand(null);
+                setQuotePrice(0);
+                setQuoteQuantity(0);
+                setQuoteRemark('');
+              }}><X size={20} className="text-gray-500" /></button>
             </div>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -267,19 +275,67 @@ export const DemandsPage = () => {
               </div>
               <div>
                 <label className="block text-sm text-gray-500 mb-1">报价 (元/吨)</label>
-                <input type="number" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入报价" />
+                <input
+                  type="number"
+                  value={quotePrice || ''}
+                  onChange={(e) => setQuotePrice(Number(e.target.value))}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="请输入报价"
+                />
               </div>
               <div>
                 <label className="block text-sm text-gray-500 mb-1">可供应数量 (吨)</label>
-                <input type="number" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入可供应数量" />
+                <input
+                  type="number"
+                  value={quoteQuantity || ''}
+                  onChange={(e) => setQuoteQuantity(Math.min(Number(e.target.value) || 1, selectedDemand.quantity))}
+                  min="1"
+                  max={selectedDemand.quantity}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="请输入可供应数量"
+                />
               </div>
               <div>
                 <label className="block text-sm text-gray-500 mb-1">备注</label>
-                <textarea className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" rows={3} placeholder="请输入报价说明..." />
+                <textarea
+                  value={quoteRemark}
+                  onChange={(e) => setQuoteRemark(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  rows={3}
+                  placeholder="请输入报价说明..."
+                />
               </div>
               <div className="flex gap-3">
-                <button onClick={() => setSelectedDemand(null)} className="flex-1 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">取消</button>
-                <button className="flex-1 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">发送报价</button>
+                <button onClick={() => {
+                  setSelectedDemand(null);
+                  setQuotePrice(0);
+                  setQuoteQuantity(0);
+                  setQuoteRemark('');
+                }} className="flex-1 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">取消</button>
+                <button
+                  onClick={() => {
+                    const quote: Quote = {
+                      id: `quote-${Date.now()}`,
+                      demand_id: selectedDemand.id,
+                      seller_id: 'user-1',
+                      price: quotePrice,
+                      quantity: quoteQuantity,
+                      remark: quoteRemark || undefined,
+                      status: 'pending',
+                      created_at: new Date().toISOString(),
+                      demand: selectedDemand,
+                    };
+                    addQuote(quote);
+                    setSelectedDemand(null);
+                    setQuotePrice(0);
+                    setQuoteQuantity(0);
+                    setQuoteRemark('');
+                  }}
+                  className="flex-1 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2"
+                >
+                  <Send size={16} />
+                  发送报价
+                </button>
               </div>
             </div>
           </div>

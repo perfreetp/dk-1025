@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { Source, Demand, Order, Logistics, Settlement, Review, PriceAlert, PriceTrend, MarketStats } from '../types';
-import { mockSources, mockDemands, mockOrders, mockLogistics, mockSettlements, mockReviews, mockPriceAlerts, mockPriceTrends, mockMarketStats } from '../data/mockData';
+import { Source, Demand, Order, Logistics, Settlement, Review, PriceAlert, PriceTrend, MarketStats, Inquiry, Quote, OutboundReservation, Favorite, Inspection } from '../types';
+import { mockSources, mockDemands, mockOrders, mockLogistics, mockSettlements, mockReviews, mockPriceAlerts, mockPriceTrends, mockMarketStats, mockInquiries, mockQuotes, mockOutboundReservations, mockFavorites } from '../data/mockData';
 
 interface DataStore {
   sources: Source[];
@@ -12,6 +12,11 @@ interface DataStore {
   priceAlerts: PriceAlert[];
   priceTrends: PriceTrend[];
   marketStats: MarketStats;
+  inquiries: Inquiry[];
+  quotes: Quote[];
+  reservations: OutboundReservation[];
+  favorites: Favorite[];
+  inspections: Inspection[];
   setSources: (sources: Source[]) => void;
   setDemands: (demands: Demand[]) => void;
   setOrders: (orders: Order[]) => void;
@@ -22,6 +27,13 @@ interface DataStore {
   addReview: (review: Review) => void;
   addPriceAlert: (alert: PriceAlert) => void;
   togglePriceAlert: (alertId: string) => void;
+  addInquiry: (inquiry: Inquiry) => void;
+  addQuote: (quote: Quote) => void;
+  addReservation: (reservation: OutboundReservation) => void;
+  addFavorite: (favorite: Favorite) => void;
+  removeFavorite: (favoriteId: string) => void;
+  addInspection: (inspection: Inspection) => void;
+  updateLogistics: (logisticsId: string, updates: Partial<Logistics>) => void;
 }
 
 export const useDataStore = create<DataStore>((set) => ({
@@ -34,6 +46,11 @@ export const useDataStore = create<DataStore>((set) => ({
   priceAlerts: mockPriceAlerts,
   priceTrends: mockPriceTrends,
   marketStats: mockMarketStats,
+  inquiries: mockInquiries,
+  quotes: mockQuotes,
+  reservations: mockOutboundReservations,
+  favorites: mockFavorites,
+  inspections: [],
   setSources: (sources) => set({ sources }),
   setDemands: (demands) => set({ demands }),
   setOrders: (orders) => set({ orders }),
@@ -50,6 +67,17 @@ export const useDataStore = create<DataStore>((set) => ({
   togglePriceAlert: (alertId) => set((state) => ({
     priceAlerts: state.priceAlerts.map((alert) =>
       alert.id === alertId ? { ...alert, enabled: !alert.enabled } : alert
+    ),
+  })),
+  addInquiry: (inquiry) => set((state) => ({ inquiries: [inquiry, ...state.inquiries] })),
+  addQuote: (quote) => set((state) => ({ quotes: [quote, ...state.quotes] })),
+  addReservation: (reservation) => set((state) => ({ reservations: [reservation, ...state.reservations] })),
+  addFavorite: (favorite) => set((state) => ({ favorites: [favorite, ...state.favorites] })),
+  removeFavorite: (favoriteId) => set((state) => ({ favorites: state.favorites.filter((f) => f.id !== favoriteId) })),
+  addInspection: (inspection) => set((state) => ({ inspections: [inspection, ...state.inspections] })),
+  updateLogistics: (logisticsId, updates) => set((state) => ({
+    logistics: state.logistics.map((log) =>
+      log.id === logisticsId ? { ...log, ...updates, updated_at: new Date().toISOString() } : log
     ),
   })),
 }));

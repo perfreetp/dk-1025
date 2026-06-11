@@ -124,6 +124,55 @@ export interface PriceAlert {
   created_at: string;
 }
 
+export interface Inquiry {
+  id: string;
+  source_id: string;
+  buyer_id: string;
+  quantity: number;
+  price?: number;
+  remark?: string;
+  status: 'pending' | 'negotiating' | 'accepted' | 'rejected' | 'expired';
+  created_at: string;
+  source?: Source;
+  buyer?: User;
+}
+
+export interface Quote {
+  id: string;
+  demand_id: string;
+  seller_id: string;
+  price: number;
+  quantity: number;
+  remark?: string;
+  status: 'pending' | 'negotiating' | 'accepted' | 'rejected' | 'expired';
+  created_at: string;
+  demand?: Demand;
+  seller?: User;
+}
+
+export interface OutboundReservation {
+  id: string;
+  order_id: string;
+  date: string;
+  time: string;
+  vehicle?: string;
+  driver_name?: string;
+  driver_phone?: string;
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
+  created_at: string;
+  order?: Order;
+}
+
+export interface Favorite {
+  id: string;
+  user_id: string;
+  target_id: string;
+  target_type: 'user' | 'source';
+  created_at: string;
+  target_user?: User;
+  target_source?: Source;
+}
+
 export interface PriceTrend {
   date: string;
   price: number;
