@@ -1,46 +1,38 @@
 import { create } from 'zustand';
-import { Source, Demand, Order, Logistics, Settlement, Review, PriceAlert, PriceTrend, MarketStats, Inquiry, Quote, OutboundReservation, Favorite, Inspection, User } from '../types';
+import { Source, Demand, Order, Logistics, Settlement, Review, PriceAlert, PriceTrend, MarketStats, Inquiry, Quote, OutboundReservation, Favorite, Inspection } from '../types';
 import { mockSources, mockDemands, mockOrders, mockLogistics, mockSettlements, mockReviews, mockPriceAlerts, mockPriceTrends, mockMarketStats, mockInquiries, mockQuotes, mockOutboundReservations, mockFavorites, mockUsers } from '../data/mockData';
 
 const STORAGE_KEY = 'garlic-market-data';
 
-const loadFromStorage = () => {
+interface StoredData {
+  inquiries?: Inquiry[];
+  quotes?: Quote[];
+  reservations?: OutboundReservation[];
+  favorites?: Favorite[];
+  priceAlerts?: PriceAlert[];
+  inspections?: Inspection[];
+  orders?: Order[];
+  logistics?: Logistics[];
+  userInfo?: { name: string; company: string; phone: string; email: string };
+}
+
+const loadFromStorage = (): StoredData => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      const parsed = JSON.parse(stored);
-      return {
-        inquiries: parsed.inquiries || mockInquiries,
-        quotes: parsed.quotes || mockQuotes,
-        reservations: parsed.reservations || mockOutboundReservations,
-        favorites: parsed.favorites || mockFavorites,
-        priceAlerts: parsed.priceAlerts || mockPriceAlerts,
-        inspections: parsed.inspections || [],
-        orders: parsed.orders || mockOrders,
-        logistics: parsed.logistics || mockLogistics,
-        userInfo: parsed.userInfo || { name: mockUsers[0].name, company: mockUsers[0].company, phone: mockUsers[0].phone, email: mockUsers[0].email || '' },
-      };
+      return JSON.parse(stored);
     }
   } catch (e) {
     console.error('Failed to load from storage:', e);
   }
-  return null;
+  return {};
 };
 
-const saveToStorage = (data: Partial<DataStore>) => {
+const saveToStorage = (data: StoredData) => {
   try {
-    const toSave = {
-      inquiries: data.inquiries,
-      quotes: data.quotes,
-      reservations: data.reservations,
-      favorites: data.favorites,
-      priceAlerts: data.priceAlerts,
-      inspections: data.inspections,
-      orders: data.orders,
-      logistics: data.logistics,
-      userInfo: data.userInfo,
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    const existing = loadFromStorage();
+    const merged = { ...existing, ...data };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
   } catch (e) {
     console.error('Failed to save to storage:', e);
   }
@@ -91,19 +83,20 @@ interface DataStore {
 export const useDataStore = create<DataStore>((set, get) => ({
   sources: mockSources,
   demands: mockDemands,
-  orders: storedData?.orders || mockOrders,
-  logistics: storedData?.logistics || mockLogistics,
+  orders: storedData.orders || mockOrders,
+  logistics: storedData.logistics || mockLogistics,
   settlements: mockSettlements,
   reviews: mockReviews,
-  priceAlerts: storedData?.priceAlerts || mockPriceAlerts,
+  priceAlerts: storedData.priceAlerts || mockPriceAlerts,
   priceTrends: mockPriceTrends,
   marketStats: mockMarketStats,
-  inquiries: storedData?.inquiries || mockInquiries,
-  quotes: storedData?.quotes || mockQuotes,
-  reservations: storedData?.reservations || mockOutboundReservations,
-  favorites: storedData?.favorites || mockFavorites,
-  inspections: storedData?.inspections || [],
-  userInfo: storedData?.userInfo || { name: mockUsers[0].name, company: mockUsers[0].company, phone: mockUsers[0].phone, email: mockUsers[0].email || '' },
+  inquiries: storedData.inquiries || mockInquiries,
+  quotes: storedData.quotes || mockQuotes,
+  reservations: storedData.reservations || mockOutboundReservations,
+  favorites: storedData.favorites || mockFavorites,
+  inspections: storedData.inspections || [],
+  userInfo: storedData.userInfo || { name: mockUsers[0].name, company: mockUsers[0].company, phone: mockUsers[0].phone, email: mockUsers[0].email || '' },
+  
   setSources: (sources) => set({ sources }),
   setDemands: (demands) => set({ demands }),
   setOrders: (orders) => {
@@ -112,6 +105,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
   },
   addSource: (source) => set((state) => ({ sources: [source, ...state.sources] })),
   addDemand: (demand) => set((state) => ({ demands: [demand, ...state.demands] })),
+  
   addOrder: (order) => {
     set((state) => {
       const newOrders = [order, ...state.orders];
@@ -119,6 +113,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { orders: newOrders };
     });
   },
+  
   updateOrderStatus: (orderId, status) => {
     set((state) => {
       const newOrders = state.orders.map((order) =>
@@ -128,7 +123,9 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { orders: newOrders };
     });
   },
+  
   addReview: (review) => set((state) => ({ reviews: [review, ...state.reviews] })),
+  
   addPriceAlert: (alert) => {
     set((state) => {
       const newAlerts = [alert, ...state.priceAlerts];
@@ -136,6 +133,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { priceAlerts: newAlerts };
     });
   },
+  
   togglePriceAlert: (alertId) => {
     set((state) => {
       const newAlerts = state.priceAlerts.map((alert) =>
@@ -145,6 +143,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { priceAlerts: newAlerts };
     });
   },
+  
   removePriceAlert: (alertId) => {
     set((state) => {
       const newAlerts = state.priceAlerts.filter((alert) => alert.id !== alertId);
@@ -152,6 +151,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { priceAlerts: newAlerts };
     });
   },
+  
   addInquiry: (inquiry) => {
     set((state) => {
       const newInquiries = [inquiry, ...state.inquiries];
@@ -159,6 +159,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { inquiries: newInquiries };
     });
   },
+  
   addQuote: (quote) => {
     set((state) => {
       const newQuotes = [quote, ...state.quotes];
@@ -166,6 +167,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { quotes: newQuotes };
     });
   },
+  
   updateQuoteStatus: (quoteId, status) => {
     set((state) => {
       const newQuotes = state.quotes.map((quote) =>
@@ -175,15 +177,17 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { quotes: newQuotes };
     });
   },
+  
   confirmQuoteToOrder: (quote) => {
-    const seller = mockUsers.find(u => u.id === quote.seller_id) || mockUsers[0];
-    const buyer = mockUsers.find(u => u.id === 'user-1') || mockUsers[1];
+    const seller = quote.seller || mockUsers.find(u => u.id === quote.seller_id) || mockUsers[1];
+    const buyerId = quote.demand?.user_id || 'user-2';
+    const buyer = quote.demand?.user || mockUsers.find(u => u.id === buyerId) || mockUsers[0];
     const source = mockSources.find(s => s.user_id === quote.seller_id);
     
     const order: Order = {
       id: `order-${Date.now()}`,
       source_id: source?.id || `source-${Date.now()}`,
-      buyer_id: 'user-1',
+      buyer_id: buyerId,
       seller_id: quote.seller_id,
       quantity: quote.quantity,
       price: quote.price,
@@ -201,6 +205,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
     
     return order;
   },
+  
   addReservation: (reservation) => {
     set((state) => {
       const newReservations = [reservation, ...state.reservations];
@@ -208,6 +213,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { reservations: newReservations };
     });
   },
+  
   addLogistics: (logistics) => {
     set((state) => {
       const newLogistics = [logistics, ...state.logistics];
@@ -215,6 +221,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { logistics: newLogistics };
     });
   },
+  
   addFavorite: (favorite) => {
     set((state) => {
       const newFavorites = [favorite, ...state.favorites];
@@ -222,6 +229,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { favorites: newFavorites };
     });
   },
+  
   removeFavorite: (favoriteId) => {
     set((state) => {
       const newFavorites = state.favorites.filter((f) => f.id !== favoriteId);
@@ -229,6 +237,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { favorites: newFavorites };
     });
   },
+  
   addInspection: (inspection) => {
     set((state) => {
       const newInspections = [inspection, ...state.inspections];
@@ -236,6 +245,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { inspections: newInspections };
     });
   },
+  
   updateLogistics: (logisticsId, updates) => {
     set((state) => {
       const newLogistics = state.logistics.map((log) =>
@@ -245,6 +255,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
       return { logistics: newLogistics };
     });
   },
+  
   updateUserInfo: (info) => {
     set({ userInfo: info });
     saveToStorage({ userInfo: info });
