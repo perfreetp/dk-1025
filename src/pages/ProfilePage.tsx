@@ -11,7 +11,7 @@ const mockViolations = [
 ];
 
 export const ProfilePage = () => {
-  const { reviews, priceAlerts, addPriceAlert, togglePriceAlert, favorites, addFavorite, removeFavorite } = useDataStore();
+  const { reviews, priceAlerts, addPriceAlert, togglePriceAlert, removePriceAlert, favorites, addFavorite, removeFavorite, userInfo, updateUserInfo } = useDataStore();
   const [activeTab, setActiveTab] = useState<'profile' | 'favorites' | 'alerts' | 'reviews' | 'violations'>('profile');
   const [showEditModal, setShowEditModal] = useState(false);
   const [showAlertModal, setShowAlertModal] = useState(false);
@@ -21,11 +21,11 @@ export const ProfilePage = () => {
     condition: 'below' as 'above' | 'below',
   });
 
-  const [userInfo, setUserInfo] = useState({
-    name: mockUsers[0].name,
-    company: mockUsers[0].company,
-    phone: mockUsers[0].phone,
-    email: mockUsers[0].email || '',
+  const [editForm, setEditForm] = useState({
+    name: userInfo.name,
+    company: userInfo.company,
+    phone: userInfo.phone,
+    email: userInfo.email,
   });
 
   const favoriteStats = [
@@ -50,6 +50,7 @@ export const ProfilePage = () => {
   };
 
   const handleSaveProfile = () => {
+    updateUserInfo(editForm);
     setShowEditModal(false);
   };
 
@@ -270,31 +271,43 @@ export const ProfilePage = () => {
 
               <div className="bg-white rounded-xl shadow-sm border border-gray-100">
                 <div className="divide-y divide-gray-50">
-                  {priceAlerts.map((alert) => (
-                    <div key={alert.id} className="flex items-center justify-between p-4 hover:bg-gray-50">
-                      <div>
-                        <p className="font-medium">{alert.spec}</p>
-                        <p className="text-sm text-gray-500">
-                          当价格{alert.condition === 'below' ? '低于' : '高于'} {alert.target_price} 元/吨时提醒
-                        </p>
+                  {priceAlerts.length > 0 ? (
+                    priceAlerts.map((alert) => (
+                      <div key={alert.id} className="flex items-center justify-between p-4 hover:bg-gray-50">
+                        <div>
+                          <p className="font-medium">{alert.spec}</p>
+                          <p className="text-sm text-gray-500">
+                            当价格{alert.condition === 'below' ? '低于' : '高于'} {alert.target_price} 元/吨时提醒
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className={`text-xs px-2 py-1 rounded-full ${
+                            alert.enabled ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'
+                          }`}>
+                            {alert.enabled ? '已启用' : '已禁用'}
+                          </span>
+                          <button
+                            onClick={() => togglePriceAlert(alert.id)}
+                            className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                              alert.enabled ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-600'
+                            }`}
+                          >
+                            <Check size={16} />
+                          </button>
+                          <button
+                            onClick={() => removePriceAlert(alert.id)}
+                            className="w-10 h-10 rounded-lg flex items-center justify-center bg-red-100 text-red-600 hover:bg-red-200"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className={`text-xs px-2 py-1 rounded-full ${
-                          alert.enabled ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'
-                        }`}>
-                          {alert.enabled ? '已启用' : '已禁用'}
-                        </span>
-                        <button
-                          onClick={() => togglePriceAlert(alert.id)}
-                          className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                            alert.enabled ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-600'
-                          }`}
-                        >
-                          <Check size={16} />
-                        </button>
-                      </div>
+                    ))
+                  ) : (
+                    <div className="p-8 text-center text-gray-500">
+                      暂无价格提醒，点击上方按钮添加
                     </div>
-                  ))}
+                  )}
                 </div>
               </div>
             </div>
@@ -372,8 +385,8 @@ export const ProfilePage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">企业名称</label>
                 <input
                   type="text"
-                  value={userInfo.company}
-                  onChange={(e) => setUserInfo({ ...userInfo, company: e.target.value })}
+                  value={editForm.company}
+                  onChange={(e) => setEditForm({ ...editForm, company: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -381,8 +394,8 @@ export const ProfilePage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">联系人</label>
                 <input
                   type="text"
-                  value={userInfo.name}
-                  onChange={(e) => setUserInfo({ ...userInfo, name: e.target.value })}
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -390,8 +403,8 @@ export const ProfilePage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">联系电话</label>
                 <input
                   type="tel"
-                  value={userInfo.phone}
-                  onChange={(e) => setUserInfo({ ...userInfo, phone: e.target.value })}
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -399,8 +412,8 @@ export const ProfilePage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">电子邮箱</label>
                 <input
                   type="email"
-                  value={userInfo.email}
-                  onChange={(e) => setUserInfo({ ...userInfo, email: e.target.value })}
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>

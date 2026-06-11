@@ -20,7 +20,7 @@ const mockInventory = [
 ];
 
 export const WarehousePage = () => {
-  const { logistics, orders, reservations, addReservation, updateOrderStatus, updateLogistics } = useDataStore();
+  const { logistics, orders, reservations, addReservation, updateOrderStatus, updateLogistics, addLogistics } = useDataStore();
   const [activeTab, setActiveTab] = useState<'inventory' | 'outbound' | 'logistics'>('inventory');
   const [showOutboundModal, setShowOutboundModal] = useState(false);
   const [showLogisticsEditModal, setShowLogisticsEditModal] = useState(false);
@@ -59,6 +59,28 @@ export const WarehousePage = () => {
 
     addReservation(reservation);
     updateOrderStatus(outboundForm.orderId, 'outbound');
+
+    const order = orders.find(o => o.id === outboundForm.orderId);
+    if (order) {
+      const newLogistics: Logistics = {
+        id: `logistics-${Date.now()}`,
+        order_id: outboundForm.orderId,
+        carrier: '待安排',
+        vehicle: outboundForm.vehicle || undefined,
+        driver_name: outboundForm.driver || undefined,
+        driver_phone: outboundForm.phone || undefined,
+        status: 'pending',
+        tracking_number: `DB${Date.now().toString().slice(-8)}`,
+        location: {
+          latitude: 35.0,
+          longitude: 116.5,
+          address: '仓库待出库',
+        },
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      addLogistics(newLogistics);
+    }
 
     setShowOutboundModal(false);
     setOutboundForm({

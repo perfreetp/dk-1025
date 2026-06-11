@@ -15,7 +15,7 @@ const statusTabs = [
 ];
 
 export const WorkbenchPage = () => {
-  const { orders, updateOrderStatus, addReview, addInspection, inspections, inquiries, quotes } = useDataStore();
+  const { orders, updateOrderStatus, addReview, addInspection, inspections, inquiries, quotes, confirmQuoteToOrder } = useDataStore();
   const [activeTab, setActiveTab] = useState('all');
   const [activeClueTab, setActiveClueTab] = useState<'inquiries' | 'quotes'>('inquiries');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -79,6 +79,12 @@ export const WorkbenchPage = () => {
     
     addInspection(inspection);
     updateOrderStatus(selectedOrder.id, 'inspected');
+    
+    const updatedOrder = orders.find(o => o.id === selectedOrder.id);
+    if (updatedOrder) {
+      setSelectedOrder({ ...updatedOrder, status: 'inspected', updated_at: new Date().toISOString() });
+    }
+    
     setShowInspectionModal(false);
     setInspectionPhotos([]);
     setInspectionNotes('');
@@ -252,6 +258,18 @@ export const WorkbenchPage = () => {
                         备注: {quote.remark}
                       </div>
                     )}
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        onClick={() => {
+                          const newOrder = confirmQuoteToOrder(quote);
+                          setSelectedOrder(newOrder);
+                        }}
+                        className="flex-1 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center justify-center gap-2 text-sm"
+                      >
+                        <Check size={14} />
+                        确认报价生成订单
+                      </button>
+                    </div>
                   </div>
                 ))
               ) : (
